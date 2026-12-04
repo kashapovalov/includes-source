@@ -109,8 +109,8 @@ def start_log_listener():
     os.makedirs(config['path'], exist_ok=True)
     file_handler = logging.handlers.RotatingFileHandler(
         filename=log_path,
-        maxBytes=config['maxSize'],
-        backupCount=config['backups'],
+        maxBytes=config.get('maxSize', 10 * 1024 * 1024),
+        backupCount=config.get('backups', 5),
         encoding='utf-8'
     )
     formatter = logging.Formatter("%(asctime)s - %(name)s - %(levelname)s - %(message)s")

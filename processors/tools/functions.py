@@ -102,13 +102,13 @@ def request(exchange, request, id=None, wait_for_result=True, timeout=30, defaul
             continue
         time.sleep(0.01)
         i -= 1
-    if not i:
+
+    if not id in exchange['replies']:
         return default
 
-    result = exchange['replies'][id]
+    result = exchange['replies'].pop(id)
     if result == None:
         result = default
-    del exchange['replies'][id]
     return result
 
 async def async_request(exchange, request, id=None, wait_for_result=True, timeout=60, default=None):
@@ -130,13 +130,13 @@ async def async_request(exchange, request, id=None, wait_for_result=True, timeou
             continue
         await asyncio.sleep(0.01)
         i -= 1
-    if not i:
+
+    if not id in exchange['replies']:
         return default
 
-    result = exchange['replies'][id]
+    result = exchange['replies'].pop(id)
     if result == None:
         result = default
-    del exchange['replies'][id]
     return result
 
 def value(exchange,param):
