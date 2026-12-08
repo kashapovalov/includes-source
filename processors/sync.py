@@ -2,6 +2,7 @@ import json
 import logging
 import os
 import subprocess
+import threading
 import time
 from os.path import join
 
@@ -61,8 +62,20 @@ def worker(exchanger, name, args):
         conf.close()
 
     # Пробуем запустить синхронизацию
+    def spawn():
+        return subprocess.Popen(['lsyncd', '-nodaemon', conf_path],
+                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+
+    def drain(pipe):
+        # stdout нужно читать постоянно: переполнение PIPE иначе заблокирует lsyncd
+        try:
+            for line in iter(pipe.readline, b''):
+                logging.warning('lsyncd: %s', line.decode(errors='replace').rstrip())
+        except Exception:
+            pass
+
     try:
-        p = subprocess.Popen(['lsyncd', '-nodaemon', conf_path], stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        p = spawn()
         time.sleep(3)
         if p.poll() is not None:
             output = (p.stdout.read() if p.stdout else b'').decode(errors='replace').strip()
@@ -73,5 +86,19 @@ def worker(exchanger, name, args):
         return None
 
     exchanger[name]['ready'].value = True
+    logging.info('lsyncd запущен (конфиг %s)', conf_path)
+    threading.Thread(target=drain, args=(p.stdout,), daemon=True).start()
+
+    # Смерть lsyncd после старта не должна оставлять кластер без синхронизации
     while True:
-        time.sleep(1.0)
+        time.sleep(5.0)
+        rc = p.poll()
+        if rc is None:
+            continue
+        logging.error('lsyncd завершился (код %s, конфиг %s), перезапускаю. Подробности: %s', rc, conf_path, params['logfile'])
+        try:
+            p = spawn()
+            threading.Thread(target=drain, args=(p.stdout,), daemon=True).start()
+        except Exception:
+            logging.exception('Не удалось перезапустить lsyncd (конфиг %s)', conf_path)
+            time.sleep(10.0)
