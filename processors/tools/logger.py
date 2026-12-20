@@ -12,7 +12,7 @@ import json5
 try:
     with open('config.json') as f:
         config = json5.load(f)['logs']
-except Exception as e:
+except Exception:
     logging.error(traceback.format_exc())
     sys.exit()
 
@@ -55,8 +55,6 @@ class StreamToLogger:
         return False
 
 def setup_logging():
-    global log_queue
-
     root_logger = logging.getLogger()
 
     disabled = [
@@ -99,7 +97,7 @@ def redirect_stdio_to_logging():
         sys.stderr = StreamToLogger("sys.stderr", logging.ERROR, sys.__stderr__)
 
 def start_log_listener():
-    global _listener, log_queue
+    global _listener
 
     # Reuse an already running listener.
     if _listener is not None and getattr(_listener, "_thread", None) is not None:
