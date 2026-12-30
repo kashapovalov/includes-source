@@ -57,6 +57,9 @@ class StreamToLogger:
 def setup_logging():
     root_logger = logging.getLogger()
 
+    # Библиотеки, ниже WARNING не пишут: их debug-поток забивает лог
+    # ('watchfiles.main' - 'rust notify timeout, continuing' каждые ~5 c,
+    # heartbeat idle-наблюдателя за папкой конфигов в loader)
     disabled = [
         "onnx_ir",
         "torch.onnx",
@@ -64,10 +67,11 @@ def setup_logging():
         "nemo_logging",
         "faster_whisper",
         "matplotlib",
-        "python_multipart.multipart"
+        "python_multipart.multipart",
+        "watchfiles.main"
     ]
     for name in disabled:
-        logging.getLogger(name).setLevel(log_level)
+        logging.getLogger(name).setLevel(logging.WARNING)
 
     # Avoid duplicate queue handlers in parent/child processes.
     if not any(isinstance(handler, logging.handlers.QueueHandler) and handler.queue is log_queue
